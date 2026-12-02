@@ -1,0 +1,61 @@
+name: Case Eclipse Forensic Repo CI
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  folder-and-forensic-check:
+    name: Folder Structure & Forensic Integrity Check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Pillow for steganalysis check
+        run: python -m pip install --upgrade pip pillow
+
+      - name: Verify required submission folders and deliverables
+        run: |
+          set -e
+          for dir in \
+            "01_Disk_and_SIM_Imaging" \
+            "02_SIM_and_Mobile_Evidence" \
+            "03_Recovered_Files_and_Metadata" \
+            "04_Tool_Evaluation_and_AntiForensics" \
+            "05_Final_Case_Report" \
+            "06_Screenshots"; do
+            test -d "$dir" || { echo "Missing directory: $dir"; exit 1; }
+          done
+          test -f "README.md"
+          test -f "01_Disk_and_SIM_Imaging/hash_manifest.sha256"
+          test -f "03_Recovered_Files_and_Metadata/evidence_ledger.csv"
+          test -f "05_Final_Case_Report/Case_Eclipse_Forensic_Report.pdf"
+          test -f "05_Final_Case_Report/Case_Eclipse_Forensic_Report.docx"
+          echo "All required folders and deliverables present."
+
+      - name: Run forensic integrity & anti-forensics verification
+        run: |
+          python 01_Disk_and_SIM_Imaging/verify_integrity.py
+          python 03_Recovered_Files_and_Metadata/carve_and_ledger.py
+          python 04_Tool_Evaluation_and_AntiForensics/detect_antiforensics.py
+
+  markdown-lint:
+    name: Markdown Linting
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run markdownlint-cli2
+        uses: DavidAnson/markdownlint-cli2-action@v16
+        with:
+          globs: "**/*.md"
+          config: ".markdownlint.json"
